@@ -246,6 +246,32 @@
       box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
     }
 
+    .decode-error {
+      color: #ff6b6b;
+      font-size: 0.9rem;
+      margin-top: 8px;
+      min-height: 1.2em;
+      display: none;
+      padding: 10px 12px;
+      background: rgba(255, 107, 107, 0.1);
+      border-radius: 6px;
+      border-left: 3px solid #ff6b6b;
+    }
+
+    .decode-error.show {
+      display: block;
+    }
+
+    .decode-error-message {
+      color: #ff6b6b;
+      font-size: 1.1rem;
+      font-weight: 500;
+      padding: 40px 20px;
+      border: 2px dashed #ff6b6b;
+      border-radius: 12px;
+      background: rgba(255, 107, 107, 0.05);
+    }
+
     .toast {
       position: fixed;
       bottom: 30px;
@@ -374,6 +400,8 @@
         
         <textarea id="base64Input" placeholder="在此粘贴Base64字符串（支持有/无 data:image 前缀）"></textarea>
         
+        <div class="decode-error" id="decodeError"></div>
+        
         <div class="decode-area">
           <div class="action-buttons">
             <button class="btn primary" id="decodeBtn">解码显示</button>
@@ -384,6 +412,7 @@
 
         <div class="decode-image-container" id="decodeImageContainer">
           <img src="" alt="解码图片" class="decode-image" id="decodeImage">
+          <div class="decode-error-message" id="decodeErrorMessage"></div>
         </div>
       </div>
     </div>
@@ -408,6 +437,8 @@
     const clearRightBtn = document.getElementById('clearRightBtn');
     const decodeImageContainer = document.getElementById('decodeImageContainer');
     const decodeImage = document.getElementById('decodeImage');
+    const decodeError = document.getElementById('decodeError');
+    const decodeErrorMessage = document.getElementById('decodeErrorMessage');
     const toast = document.getElementById('toast');
 
     let currentFileName = 'image';
@@ -584,28 +615,129 @@
       img.src = dataUrl;
     }
 
+    function clearDecodeErrors() {
+      decodeError.classList.remove('show');
+      decodeError.textContent = '';
+      decodeErrorMessage.style.display = 'none';
+      decodeImage.style.display = '';
+    }
+
+    function showDecodeError(userMessage, detailMessage) {
+      decodeImage.style.display = 'none';
+      decodeErrorMessage.style.display = 'block';
+      decodeErrorMessage.textContent = `❌ ${userMessage}`;
+      decodeImageContainer.classList.add('show');
+
+      if (detailMessage) {
+        decodeError.textContent = `错误原因：${detailMessage}`;
+        decodeError.classList.add('show');
+      }
+
+      showToast('Base64解码失败');
+    }
+
+    function validateBase64(base64Str) {
+      if (!base64Str) {
+        return { valid: false, reason: 'Base64字符串为空' };
+      }
+
+      let pureBase64 = base64Str;
+      if (base64Str.startsWith('data:')) {
+        const commaIndex = base64Str.indexOf(',');
+        if (commaIndex === -1) {
+          return { valid: false, reason: 'data:image 格式错误，缺少逗号分隔符' };
+        }
+        const header = base64Str.substring(0, commaIndex);
+        if (!header.startsWith('data:image/')) {
+          return { valid: false, reason: '格式错误，需要以 data:image 开头' };
+        }
+        if (!header.includes(';base64')) {
+          return { valid: false, reason: '格式错误，缺少 ;base64 标识' };
+        }
+        pureBase64 = base64Str.substring(commaIndex + 1);
+      }
+
+      if (!pureBase64) {
+        return { valid: false, reason: 'Base64数据部分为空' };
+      }
+
+      const base64Regex = /^[A-Za-z0-9+/]*={0,2}$/;
+      if (!base64Regex.test(pureBase64)) {
+        return { valid: false, reason: '包含非法字符，有效字符为 A-Z、a-z、0-9、+、/、=' };
+      }
+
+      if (pureBase64.length % 4 !== 0) {
+        return { valid: false, reason: 'Base64长度不合法，应为4的倍数' };
+      }
+
+      return { valid: true };
+    }
+
     function decodeBase64() {
       let base64 = base64Input.value.trim();
+
+      clearDecodeErrors();
+
       if (!base64) {
         showToast('请输入Base64字符串');
         return;
       }
 
-      let dataUrl;
-      if (base64.startsWith('data:image')) {
-        dataUrl = base64;
-      } else {
-        dataUrl = `data:image/png;base64,${base64}`;
+      const validation = validateBase64(base64);
+      if (!validation.valid) {
+        showDecodeError('Base64 无效，无法解码', validation.reason);
+        saveToLocalStorage();
+        return;
       }
 
-      decodeImage.src = dataUrl;
-      decodeImage.onload = function() {
-        decodeImageContainer.classList.add('show');
-        showToast('图片解码成功');
+      let dataUrl;
+      try {
+        if (base64.startsWith('data:image')) {
+          dataUrl = base64;
+        } else {
+          dataUrl = `data:image/png;base64,${base64}`;
+        }
+      } catch (e) {
+        showDecodeError('Base64 无效，无法解码', `格式错误: ${e.message}`);
+        saveToLocalStorage();
+        return;
+      }
+
+      const img = new Image();
+      let errorHandled = false;
+
+      const handleError = (reason) => {
+        if (errorHandled) return;
+        errorHandled = true;
+        img.onload = null;
+        img.onerror = null;
+        showDecodeError('Base64 无效，无法解码', reason);
       };
-      decodeImage.onerror = function() {
-        showToast('Base64解码失败，请检查输入');
+
+      img.onload = function() {
+        if (errorHandled) return;
+        errorHandled = true;
+
+        decodeImage.onload = function() {
+          decodeImageContainer.classList.add('show');
+          showToast('图片解码成功');
+        };
+        decodeImage.onerror = function() {
+          handleError('图片加载失败，可能是数据损坏');
+        };
+
+        decodeImage.src = dataUrl;
       };
+
+      img.onerror = function() {
+        handleError('数据损坏或不是有效的图片格式');
+      };
+
+      try {
+        img.src = dataUrl;
+      } catch (e) {
+        handleError(`解码异常: ${e.message}`);
+      }
 
       saveToLocalStorage();
     }
@@ -707,6 +839,7 @@
 
     clearRightBtn.addEventListener('click', () => {
       base64Input.value = '';
+      clearDecodeErrors();
       decodeImageContainer.classList.remove('show');
       saveToLocalStorage();
     });
