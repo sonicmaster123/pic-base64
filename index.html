@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>图片Base64转换工具</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #1a1a2e;
+      color: #eaeaea;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #e94560;
+      font-size: 2rem;
+      text-shadow: 0 2px 10px rgba(233, 69, 96, 0.3);
+    }
+
+    .main-content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .panel {
+      background: #16213e;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .panel h2 {
+      font-size: 1.3rem;
+      margin-bottom: 20px;
+      color: #0f3460;
+      background: linear-gradient(90deg, #e94560, #533483);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .upload-area {
+      border: 2px dashed #0f3460;
+      border-radius: 12px;
+      padding: 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background: rgba(15, 52, 96, 0.1);
+    }
+
+    .upload-area:hover,
+    .upload-area.drag-over {
+      border-color: #e94560;
+      background: rgba(233, 69, 96, 0.1);
+    }
+
+    .upload-area p {
+      color: #8892b0;
+      margin-bottom: 10px;
+    }
+
+    .upload-btn {
+      background: linear-gradient(135deg, #e94560, #533483);
+      color: white;
+      border: none;
+      padding: 12px 30px;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .upload-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(233, 69, 96, 0.4);
+    }
+
+    .thumbnail-container {
+      margin-top: 20px;
+      display: none;
+    }
+
+    .thumbnail-container.show {
+      display: block;
+    }
+
+    .thumbnail-wrapper {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 15px;
+    }
+
+    .thumbnail {
+      max-width: 100%;
+      max-height: 200px;
+      border-radius: 8px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    }
+
+    .file-info {
+      text-align: center;
+      color: #8892b0;
+      font-size: 0.9rem;
+      margin-bottom: 15px;
+    }
+
+    .base64-output {
+      background: #0f0f23;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 15px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 0.85rem;
+      color: #a8b3cf;
+      word-break: break-all;
+      line-height: 1.5;
+    }
+
+    .base64-output::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .base64-output::-webkit-scrollbar-track {
+      background: #1a1a2e;
+      border-radius: 4px;
+    }
+
+    .base64-output::-webkit-scrollbar-thumb {
+      background: #0f3460;
+      border-radius: 4px;
+    }
+
+    .action-buttons {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: #0f3460;
+      color: #eaeaea;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.2s;
+    }
+
+    .btn:hover {
+      background: #1f4a7a;
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn.primary {
+      background: linear-gradient(135deg, #e94560, #533483);
+    }
+
+    .btn.primary:hover {
+      box-shadow: 0 4px 15px rgba(233, 69, 96, 0.4);
+    }
+
+    .btn.success {
+      background: linear-gradient(135deg, #45b7d1, #6c5ce7);
+    }
+
+    .btn.success:hover {
+      box-shadow: 0 4px 15px rgba(69, 183, 209, 0.4);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      background: #0f0f23;
+      border: 1px solid #0f3460;
+      border-radius: 8px;
+      padding: 12px;
+      color: #eaeaea;
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 0.9rem;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #e94560;
+      box-shadow: 0 0 0 3px rgba(233, 69, 96, 0.2);
+    }
+
+    textarea::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    textarea::-webkit-scrollbar-track {
+      background: #1a1a2e;
+      border-radius: 4px;
+    }
+
+    textarea::-webkit-scrollbar-thumb {
+      background: #0f3460;
+      border-radius: 4px;
+    }
+
+    .decode-area {
+      margin-top: 15px;
+    }
+
+    .decode-image-container {
+      margin-top: 20px;
+      display: none;
+      text-align: center;
+    }
+
+    .decode-image-container.show {
+      display: block;
+    }
+
+    .decode-image {
+      max-width: 100%;
+      max-height: 300px;
+      border-radius: 8px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #0f3460;
+      color: #eaeaea;
+      padding: 12px 24px;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 1000;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .settings-section {
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid #0f3460;
+    }
+
+    .settings-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px 0;
+    }
+
+    .settings-item label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .settings-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      accent-color: #e94560;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      .main-content {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 10px;
+      }
+
+      .panel {
+        padding: 16px;
+      }
+
+      h1 {
+        font-size: 1.5rem;
+        margin-bottom: 20px;
+      }
+
+      .upload-area {
+        padding: 25px;
+      }
+
+      .action-buttons {
+        flex-direction: column;
+      }
+
+      .btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>图片Base64转换工具</h1>
+
+    <div class="main-content">
+      <div class="panel">
+        <h2>图片转Base64</h2>
+        
+        <div class="upload-area" id="uploadArea">
+          <p>拖拽图片到此处或点击下方按钮上传</p>
+          <p style="font-size: 0.85rem;">支持 PNG、JPG、GIF 格式</p>
+          <button class="upload-btn" id="uploadBtn">选择图片</button>
+          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/gif" class="hidden">
+        </div>
+
+        <div class="thumbnail-container" id="thumbnailContainer">
+          <div class="thumbnail-wrapper">
+            <img src="" alt="预览图片" class="thumbnail" id="thumbnail">
+          </div>
+          <div class="file-info" id="fileInfo"></div>
+          <div class="base64-output" id="base64Output"></div>
+          <div class="action-buttons">
+            <button class="btn primary" id="copyLeftBtn">复制Base64</button>
+            <button class="btn success" id="exportBtn">导出PNG</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-item">
+            <label>
+              <input type="checkbox" id="includeDataPrefix" checked>
+              包含 data:image 前缀
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Base64转图片</h2>
+        
+        <textarea id="base64Input" placeholder="在此粘贴Base64字符串（支持有/无 data:image 前缀）"></textarea>
+        
+        <div class="decode-area">
+          <div class="action-buttons">
+            <button class="btn primary" id="decodeBtn">解码显示</button>
+            <button class="btn" id="copyRightBtn">复制文本</button>
+            <button class="btn" id="clearRightBtn">清空</button>
+          </div>
+        </div>
+
+        <div class="decode-image-container" id="decodeImageContainer">
+          <img src="" alt="解码图片" class="decode-image" id="decodeImage">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const uploadArea = document.getElementById('uploadArea');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const fileInput = document.getElementById('fileInput');
+    const thumbnailContainer = document.getElementById('thumbnailContainer');
+    const thumbnail = document.getElementById('thumbnail');
+    const fileInfo = document.getElementById('fileInfo');
+    const base64Output = document.getElementById('base64Output');
+    const copyLeftBtn = document.getElementById('copyLeftBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const includeDataPrefix = document.getElementById('includeDataPrefix');
+    const base64Input = document.getElementById('base64Input');
+    const decodeBtn = document.getElementById('decodeBtn');
+    const copyRightBtn = document.getElementById('copyRightBtn');
+    const clearRightBtn = document.getElementById('clearRightBtn');
+    const decodeImageContainer = document.getElementById('decodeImageContainer');
+    const decodeImage = document.getElementById('decodeImage');
+    const toast = document.getElementById('toast');
+
+    let currentFileName = 'image';
+    let currentBase64 = '';
+    let currentMimeType = 'image/png';
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2000);
+    }
+
+    function updateBase64Display() {
+      if (!currentBase64) {
+        base64Output.textContent = '';
+        return;
+      }
+
+      if (includeDataPrefix.checked) {
+        const dataUrl = `data:${currentMimeType};base64,${currentBase64}`;
+        base64Output.textContent = dataUrl;
+      } else {
+        base64Output.textContent = currentBase64;
+      }
+    }
+
+    function handleFile(file) {
+      if (!file) return;
+
+      const validTypes = ['image/png', 'image/jpeg', 'image/gif'];
+      if (!validTypes.includes(file.type)) {
+        showToast('请选择 PNG、JPG 或 GIF 格式的图片');
+        return;
+      }
+
+      currentFileName = file.name.replace(/\.[^/.]+$/, '');
+      currentMimeType = file.type;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const dataUrl = e.target.result;
+        const base64 = dataUrl.split(',')[1];
+        currentBase64 = base64;
+
+        thumbnail.src = dataUrl;
+        fileInfo.textContent = `文件名: ${file.name} | 大小: ${formatFileSize(file.size)}`;
+        updateBase64Display();
+
+        thumbnailContainer.classList.add('show');
+
+        saveToLocalStorage();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function copyToClipboard(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('已复制到剪贴板');
+      }).catch(() => {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast('已复制到剪贴板');
+      });
+    }
+
+    function dataURLtoBlob(dataurl) {
+      const arr = dataurl.split(',');
+      const mime = arr[0].match(/:(.*?);/)[1];
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while (n--) {
+        u8arr[n] = bstr.charCodeAt(n);
+      }
+      return new Blob([u8arr], { type: mime });
+    }
+
+    function exportAsPNG() {
+      if (!currentBase64) {
+        showToast('请先上传图片');
+        return;
+      }
+
+      const dataUrl = `data:${currentMimeType};base64,${currentBase64}`;
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const pngDataUrl = canvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.href = pngDataUrl;
+        link.download = `${currentFileName}.png`;
+        link.click();
+        showToast('图片已导出');
+      };
+      img.src = dataUrl;
+    }
+
+    function decodeBase64() {
+      let base64 = base64Input.value.trim();
+      if (!base64) {
+        showToast('请输入Base64字符串');
+        return;
+      }
+
+      let dataUrl;
+      if (base64.startsWith('data:image')) {
+        dataUrl = base64;
+      } else {
+        dataUrl = `data:image/png;base64,${base64}`;
+      }
+
+      decodeImage.src = dataUrl;
+      decodeImage.onload = function() {
+        decodeImageContainer.classList.add('show');
+        showToast('图片解码成功');
+      };
+      decodeImage.onerror = function() {
+        showToast('Base64解码失败，请检查输入');
+      };
+
+      saveToLocalStorage();
+    }
+
+    function saveToLocalStorage() {
+      const data = {
+        currentBase64,
+        currentFileName,
+        currentMimeType,
+        rightBase64: base64Input.value,
+        includeDataPrefix: includeDataPrefix.checked
+      };
+      localStorage.setItem('picBase64Tool', JSON.stringify(data));
+    }
+
+    function loadFromLocalStorage() {
+      const saved = localStorage.getItem('picBase64Tool');
+      if (!saved) return;
+
+      try {
+        const data = JSON.parse(saved);
+
+        includeDataPrefix.checked = data.includeDataPrefix !== false;
+
+        if (data.currentBase64) {
+          currentBase64 = data.currentBase64;
+          currentFileName = data.currentFileName || 'image';
+          currentMimeType = data.currentMimeType || 'image/png';
+
+          const dataUrl = `data:${currentMimeType};base64,${currentBase64}`;
+          thumbnail.src = dataUrl;
+          fileInfo.textContent = `文件名: ${currentFileName}`;
+          updateBase64Display();
+          thumbnailContainer.classList.add('show');
+        }
+
+        if (data.rightBase64) {
+          base64Input.value = data.rightBase64;
+        }
+      } catch (e) {
+        console.error('Failed to load from localStorage:', e);
+      }
+    }
+
+    uploadBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+
+    uploadArea.addEventListener('click', (e) => {
+      if (e.target !== uploadBtn && e.target !== fileInput) {
+        fileInput.click();
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      handleFile(e.target.files[0]);
+    });
+
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadArea.classList.add('drag-over');
+    });
+
+    uploadArea.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('drag-over');
+    });
+
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('drag-over');
+      handleFile(e.dataTransfer.files[0]);
+    });
+
+    includeDataPrefix.addEventListener('change', () => {
+      updateBase64Display();
+      saveToLocalStorage();
+    });
+
+    copyLeftBtn.addEventListener('click', () => {
+      if (currentBase64) {
+        const text = includeDataPrefix.checked 
+          ? `data:${currentMimeType};base64,${currentBase64}` 
+          : currentBase64;
+        copyToClipboard(text);
+      }
+    });
+
+    exportBtn.addEventListener('click', exportAsPNG);
+
+    decodeBtn.addEventListener('click', decodeBase64);
+
+    copyRightBtn.addEventListener('click', () => {
+      if (base64Input.value) {
+        copyToClipboard(base64Input.value);
+      }
+    });
+
+    clearRightBtn.addEventListener('click', () => {
+      base64Input.value = '';
+      decodeImageContainer.classList.remove('show');
+      saveToLocalStorage();
+    });
+
+    base64Input.addEventListener('input', saveToLocalStorage);
+
+    base64Input.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        decodeBase64();
+      }
+    });
+
+    loadFromLocalStorage();
+  </script>
+</body>
+</html>
