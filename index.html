@@ -342,9 +342,9 @@
         
         <div class="upload-area" id="uploadArea">
           <p>拖拽图片到此处或点击下方按钮上传</p>
-          <p style="font-size: 0.85rem;">支持 PNG、JPG、GIF 格式</p>
+          <p style="font-size: 0.85rem;">支持 PNG、JPG、GIF、WebP 格式（最大 5MB）</p>
           <button class="upload-btn" id="uploadBtn">选择图片</button>
-          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/gif" class="hidden">
+          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/gif,image/webp" class="hidden">
         </div>
 
         <div class="thumbnail-container" id="thumbnailContainer">
@@ -414,6 +414,12 @@
     let currentBase64 = '';
     let currentMimeType = 'image/png';
 
+    const MAX_FILE_SIZE = 5 * 1024 * 1024;
+    const LARGE_FILE_THRESHOLD = 1 * 1024 * 1024;
+    const DISPLAY_CHUNK_SIZE = 10000;
+
+    const validTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+
     function showToast(message) {
       toast.textContent = message;
       toast.classList.add('show');
@@ -428,39 +434,96 @@
         return;
       }
 
+      let fullText;
       if (includeDataPrefix.checked) {
-        const dataUrl = `data:${currentMimeType};base64,${currentBase64}`;
-        base64Output.textContent = dataUrl;
+        fullText = `data:${currentMimeType};base64,${currentBase64}`;
       } else {
-        base64Output.textContent = currentBase64;
+        fullText = currentBase64;
+      }
+
+      if (fullText.length > LARGE_FILE_THRESHOLD / 4 * 3) {
+        displayTextAsync(fullText);
+      } else {
+        base64Output.textContent = fullText;
+      }
+    }
+
+    function displayTextAsync(text) {
+      base64Output.textContent = '';
+      let index = 0;
+
+      function appendChunk(deadline) {
+        while (index < text.length && (deadline.timeRemaining() > 0 || deadline.didTimeout)) {
+          const chunk = text.slice(index, index + DISPLAY_CHUNK_SIZE);
+          base64Output.textContent += chunk;
+          index += DISPLAY_CHUNK_SIZE;
+        }
+
+        if (index < text.length) {
+          if (typeof requestIdleCallback !== 'undefined') {
+            requestIdleCallback(appendChunk);
+          } else {
+            setTimeout(() => appendChunk({ timeRemaining: () => 50, didTimeout: false }), 0);
+          }
+        }
+      }
+
+      if (typeof requestIdleCallback !== 'undefined') {
+        requestIdleCallback(appendChunk);
+      } else {
+        appendChunk({ timeRemaining: () => 50, didTimeout: false });
       }
     }
 
     function handleFile(file) {
       if (!file) return;
 
-      const validTypes = ['image/png', 'image/jpeg', 'image/gif'];
-      if (!validTypes.includes(file.type)) {
-        showToast('请选择 PNG、JPG 或 GIF 格式的图片');
+      if (file.size > MAX_FILE_SIZE) {
+        showToast(`文件大小超过限制（最大 5MB），当前文件: ${formatFileSize(file.size)}`);
         return;
       }
 
-      currentFileName = file.name.replace(/\.[^/.]+$/, '');
-      currentMimeType = file.type;
+      if (!validTypes.includes(file.type)) {
+        showToast('请选择 PNG、JPG、GIF 或 WebP 格式的图片');
+        return;
+      }
 
       const reader = new FileReader();
       reader.onload = function(e) {
         const dataUrl = e.target.result;
-        const base64 = dataUrl.split(',')[1];
-        currentBase64 = base64;
 
-        thumbnail.src = dataUrl;
-        fileInfo.textContent = `文件名: ${file.name} | 大小: ${formatFileSize(file.size)}`;
-        updateBase64Display();
+        const img = new Image();
+        img.onload = function() {
+          const base64 = dataUrl.split(',')[1];
+          currentBase64 = base64;
+          currentFileName = file.name.replace(/\.[^/.]+$/, '');
+          currentMimeType = file.type;
 
-        thumbnailContainer.classList.add('show');
+          thumbnail.src = dataUrl;
+          fileInfo.textContent = `文件名: ${file.name} | 大小: ${formatFileSize(file.size)}`;
 
-        saveToLocalStorage();
+          if (file.size > LARGE_FILE_THRESHOLD) {
+            if (typeof requestIdleCallback !== 'undefined') {
+              requestIdleCallback(() => {
+                updateBase64Display();
+              });
+            } else {
+              setTimeout(() => {
+                updateBase64Display();
+              }, 10);
+            }
+          } else {
+            updateBase64Display();
+          }
+
+          thumbnailContainer.classList.add('show');
+          saveToLocalStorage();
+          showToast('图片加载成功');
+        };
+        img.onerror = function() {
+          showToast('无效图片文件');
+        };
+        img.src = dataUrl;
       };
       reader.readAsDataURL(file);
     }
